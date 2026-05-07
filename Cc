@@ -1,0 +1,97 @@
+local player = game.Players.LocalPlayer
+local pgui = player:WaitForChild("PlayerGui")
+
+-- 1. DỌN DẸP GUI CŨ
+if pgui:FindFirstChild("ZoneTeleporterGUI") then pgui.ZoneTeleporterGUI:Destroy() end
+
+local sgui = Instance.new("ScreenGui", pgui)
+sgui.Name = "ZoneTeleporterGUI"
+sgui.ResetOnSpawn = false
+
+-- 2. GIAO DIỆN MINI
+local frame = Instance.new("Frame", sgui)
+frame.Size = UDim2.new(0, 180, 0, 150)
+frame.Position = UDim2.new(0.1, 0, 0.2, 0)
+frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame)
+
+local title = Instance.new("TextLabel", frame)
+title.Text = "ZONE TELEPORTER"
+title.Size = UDim2.new(1, 0, 0, 30)
+title.TextColor3 = Color3.fromRGB(0, 255, 255)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.SourceSansBold
+
+-- Ô NHẬP TÊN THƯ MỤC CHỨA KHU VỰC (Ví dụ: Areas, Map, Zones)
+local folderInput = Instance.new("TextBox", frame)
+folderInput.PlaceholderText = "Tên Folder Map (VD: Areas)"
+folderInput.Size = UDim2.new(0.9, 0, 0, 30)
+folderInput.Position = UDim2.new(0.05, 0, 0.25, 0)
+folderInput.Text = "Areas" -- Giá trị mặc định phổ biến
+folderInput.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+folderInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+-- NÚT BẬT/TẮT
+local toggleBtn = Instance.new("TextButton", frame)
+toggleBtn.Text = "AUTO TP: OFF"
+toggleBtn.Size = UDim2.new(0.9, 0, 0, 40)
+toggleBtn.Position = UDim2.new(0.05, 0, 0.6, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+Instance.new("UICorner", toggleBtn)
+
+-- 3. LOGIC TỰ DỊCH CHUYỂN
+local isEnabled = false
+local connection = nil
+
+local function teleportToNewChild(child)
+    if isEnabled then
+        task.wait(1) -- Đợi 1 giây để khu vực mới load xong đồ vật bên trong
+        local char = player.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            -- Thử tìm vị trí trung tâm của khu vực mới
+            local targetPos = nil
+            
+            if child:IsA("BasePart") then
+                targetPos = child.CFrame
+            elseif child:IsA("Model") or child:IsA("Folder") then
+                -- Nếu là Model/Folder, tìm Part chính hoặc dùng vị trí trung tâm
+                local primary = child:FindFirstChildWhichIsA("BasePart", true)
+                if primary then targetPos = primary.CFrame end
+            end
+            
+            if targetPos then
+                char.HumanoidRootPart.CFrame = targetPos + Vector3.new(0, 5, 0) -- Teleport lên cao 5 unit để tránh kẹt sàn
+                print("Đã dịch chuyển tới khu vực mới: " .. child.Name)
+            end
+        end
+    end
+end
+
+toggleBtn.MouseButton1Click:Connect(function()
+    isEnabled = not isEnabled
+    
+    if isEnabled then
+        toggleBtn.Text = "AUTO TP: ON"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+        
+        -- Tìm folder map dựa trên tên bạn nhập
+        local mapFolder = workspace:FindFirstChild(folderInput.Text)
+        if mapFolder then
+            -- Lắng nghe khi có khu vực mới được thêm vào folder này
+            connection = mapFolder.ChildAdded:Connect(teleportToNewChild)
+            print("Đang theo dõi folder: " .. mapFolder.Name)
+        else
+            warn("Không tìm thấy folder có tên: " .. folderInput.Text)
+            isEnabled = false
+            toggleBtn.Text = "FOLDER ERROR"
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 100, 0)
+        end
+    else
+        toggleBtn.Text = "AUTO TP: OFF"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+        if connection then connection:Disconnect() end
+    end
+end)
